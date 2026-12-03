@@ -2,6 +2,8 @@
 
 # Time Bar
 
+**简体中文** | [English](README.en.md)
+
 一款面向 macOS 顶部刘海（**灵动岛 Dynamic Island**）与菜单栏的世界时钟及运行中应用快捷切换工具，让你无需离开当前窗口即可一眼掌握全球时间、天气、日出日落，并快速切换正在运行的 Mac 应用。
 
 > 本项目基于开源项目 **[mxshell/BetterWorldClock](https://github.com/mxshell/BetterWorldClock)**（MIT License）二次开发改造，将原有的桌面挂件形态重构为贴合 MacBook 物理刘海的灵动岛体验，并新增运行中应用图标栏与中英双语支持。
