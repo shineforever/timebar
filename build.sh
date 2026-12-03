@@ -52,11 +52,15 @@ done
 lipo -create -output "$APP/Contents/MacOS/BetterWorldClock" "${slices[@]}"
 rm -f "${slices[@]}"
 
-# The icon is drawn by a small Swift script, again whenever the script changes.
-if [ ! -f build/AppIcon.icns ] || [ Resources/make_icon.swift -nt build/AppIcon.icns ]; then
-    swiftc -O Resources/make_icon.swift -o build/make_icon
+# Generate AppIcon.icns from Resources/AppIcon.png whenever the source icon changes.
+if [ ! -f build/AppIcon.icns ] || [ Resources/AppIcon.png -nt build/AppIcon.icns ]; then
     rm -rf build/AppIcon.iconset
-    build/make_icon build/AppIcon.iconset
+    mkdir -p build/AppIcon.iconset
+    for size in 16 32 128 256 512; do
+        sips -z $size $size Resources/AppIcon.png --out "build/AppIcon.iconset/icon_${size}x${size}.png" >/dev/null
+        dbl=$((size * 2))
+        sips -z $dbl $dbl Resources/AppIcon.png --out "build/AppIcon.iconset/icon_${size}x${size}@2x.png" >/dev/null
+    done
     iconutil -c icns build/AppIcon.iconset -o build/AppIcon.icns
 fi
 
