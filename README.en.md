@@ -1,4 +1,4 @@
-<img src="docs/icon.png" alt="" width="128" align="right">
+<img src="docs/timebar-logo.png" alt="Time Bar Logo" width="128" align="right">
 
 # Time Bar
 
