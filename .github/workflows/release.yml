@@ -1,25 +1,25 @@
-name: Release
+name: Build & Release DMG
 
-# Every push to main runs the tests. When the version in Resources/Info.plist has no release yet, it also
-# builds a universal app, packs it into a disk image and publishes it as release v<version>, e.g. v1.0.2.
+# Every push to main runs unit tests, builds a universal Time Bar.app, packages a .dmg,
+# and uploads the .dmg as a GitHub Actions Artifact.
+# When CFBundleShortVersionString in Resources/Info.plist has no release tag yet, it also
+# publishes a GitHub Release with the .dmg and .zip attached.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write # create tags and releases
+  contents: write
 
 concurrency:
-  group: release
+  group: build-dmg-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  build-dmg:
     runs-on: macos-26
     env:
-      # Optional repository secrets for signing with a Developer ID and notarizing (see DEVELOPMENT.md).
-      # Without them the app is signed ad hoc, and macOS asks people to allow it once.
       MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
       MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
       NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0 # full history and tags, for the release notes
+          fetch-depth: 0
 
       - name: Show toolchain
         run: |
@@ -42,7 +42,6 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
             echo "new=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::v$version is already released; bump CFBundleShortVersionString in Resources/Info.plist to release."
           else
             echo "new=true" >> "$GITHUB_OUTPUT"
           fi
@@ -51,7 +50,7 @@ jobs:
         run: ./build.sh --test
 
       - name: Import signing certificate
-        if: steps.version.outputs.new == 'true' && env.MACOS_CERTIFICATE_P12 != ''
+        if: env.MACOS_CERTIFICATE_P12 != ''
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password="$(uuidgen)"
@@ -68,62 +67,60 @@ jobs:
           echo "SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
       - name: Build universal app
-        if: steps.version.outputs.new == 'true'
         env:
           ARCHS: arm64 x86_64
           VERSION: ${{ steps.version.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: ./build.sh
 
-      - name: Make disk image
-        if: steps.version.outputs.new == 'true'
-        run: scripts/make-dmg.sh "build/World Clock+.app" "build/BetterWorldClock-${{ steps.version.outputs.version }}.dmg"
+      - name: Make disk image (DMG)
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          scripts/make-dmg.sh "build/Time Bar.app" "build/TimeBar-${version}-b${{ github.run_number }}.dmg"
+          cp "build/TimeBar-${version}-b${{ github.run_number }}.dmg" "build/TimeBar-${version}.dmg"
 
       - name: Notarize
-        if: steps.version.outputs.new == 'true' && env.SIGN_IDENTITY != '' && env.NOTARY_APPLE_ID != ''
+        if: env.SIGN_IDENTITY != '' && env.NOTARY_APPLE_ID != ''
         run: |
-          dmg="build/BetterWorldClock-${{ steps.version.outputs.version }}.dmg"
+          dmg="build/TimeBar-${{ steps.version.outputs.version }}.dmg"
           xcrun notarytool submit "$dmg" --apple-id "$NOTARY_APPLE_ID" --password "$NOTARY_PASSWORD" \
             --team-id "$NOTARY_TEAM_ID" --wait
           xcrun stapler staple "$dmg"
+          cp "$dmg" "build/TimeBar-${{ steps.version.outputs.version }}-b${{ github.run_number }}.dmg"
           echo "NOTARIZED=1" >> "$GITHUB_ENV"
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TimeBar-${{ steps.version.outputs.version }}-b${{ github.run_number }}-dmg
+          path: build/TimeBar-${{ steps.version.outputs.version }}-b${{ github.run_number }}.dmg
+          retention-days: 30
 
       - name: Make update archive
         if: steps.version.outputs.new == 'true'
         run: |
-          # The app's built-in updater downloads this zip instead of the disk image. The ticket from notarizing
-          # the disk image covers the app too, so staple it to the app as well; the updater doesn't need it.
           if [ -n "${NOTARIZED:-}" ]; then
-            xcrun stapler staple "build/World Clock+.app" || echo "::warning::Couldn't staple the ticket to the app."
+            xcrun stapler staple "build/Time Bar.app" || echo "::warning::Couldn't staple the ticket to the app."
           fi
-          ditto -c -k --keepParent "build/World Clock+.app" "build/BetterWorldClock-${{ steps.version.outputs.version }}.zip"
+          ditto -c -k --keepParent "build/Time Bar.app" "build/TimeBar-${{ steps.version.outputs.version }}.zip"
 
-      - name: Publish release
+      - name: Publish GitHub Release
         if: steps.version.outputs.new == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          dmg="build/BetterWorldClock-$VERSION.dmg"
+          dmg="build/TimeBar-$VERSION.dmg"
           previous=$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null || true)
           {
             echo "## Install"
             echo
-            echo "1. Download **BetterWorldClock-$VERSION.dmg** below and open it."
-            echo "2. Drag **World Clock+** onto **Applications**."
-            echo "3. Open World Clock+ from Applications. It shows up as a dotted globe in the menu bar and as a widget on your desktop."
+            echo "1. Download **TimeBar-$VERSION.dmg** below and open it."
+            echo "2. Drag **Time Bar** onto **Applications**."
+            echo "3. Open Time Bar from Applications and hover the notch to expand the Dynamic Island."
             echo
             if [ -z "${NOTARIZED:-}" ]; then
-              echo "> This build isn't notarized by Apple, so the first time you open it macOS says it can't verify the app."
-              echo "> Click **Done**, open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**."
-              echo "> You only need to do this once."
-              echo
-            fi
-            echo "Needs macOS 26 or later, on Apple silicon or Intel. Already have World Clock+ 1.2.0 or later? It updates itself. (The .zip is what it downloads.)"
-            echo
-            # Optional hand-written notes for this version.
-            if [ -f "release-notes/$VERSION.md" ]; then
-              cat "release-notes/$VERSION.md"
+              echo "> This build isn't notarized by Apple, so the first time you open it macOS may ask you to allow it in **System Settings › Privacy & Security › Open Anyway**."
               echo
             fi
             echo "## Changes"
@@ -131,5 +128,5 @@ jobs:
             git log --format='- %s' ${previous:+"$previous"..}HEAD
           } > "$RUNNER_TEMP/notes.md"
 
-          gh release create "v$VERSION" "$dmg" "build/BetterWorldClock-$VERSION.zip" --target "$GITHUB_SHA" \
-            --title "Better World Clock $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "$dmg" "build/TimeBar-$VERSION.zip" --target "$GITHUB_SHA" \
+            --title "Time Bar $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

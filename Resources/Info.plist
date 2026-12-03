@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>World Clock+</string>
+    <string>Time Bar</string>
     <key>CFBundleDisplayName</key>
-    <string>World Clock+</string>
+    <string>Time Bar</string>
     <key>CFBundleIdentifier</key>
     <string>com.markhuang.WorldClocks</string>
     <key>CFBundleExecutable</key>

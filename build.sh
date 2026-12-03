@@ -38,7 +38,7 @@ if [ "${1:-}" = "--test" ]; then
     exec swift test
 fi
 
-APP="build/World Clock+.app"
+APP="build/Time Bar.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
@@ -79,9 +79,9 @@ echo "Built $APP ($(lipo -archs "$APP/Contents/MacOS/BetterWorldClock"))"
 
 if [ "${1:-}" = "--install" ]; then
     pkill -x BetterWorldClock && sleep 1 || true
-    rm -rf "/Applications/World Clock+.app"
+    rm -rf "/Applications/World Clock+.app" "/Applications/Time Bar.app"
     cp -R "$APP" /Applications/
-    touch "/Applications/World Clock+.app"  # nudges Finder to pick up a changed icon
-    open "/Applications/World Clock+.app"
-    echo "Installed and launched /Applications/World Clock+.app"
+    touch "/Applications/Time Bar.app"  # nudges Finder to pick up a changed icon
+    open "/Applications/Time Bar.app"
+    echo "Installed and launched /Applications/Time Bar.app"
 fi

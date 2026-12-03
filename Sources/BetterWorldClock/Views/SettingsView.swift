@@ -74,7 +74,9 @@ struct SettingsView: View {
             }
 
             Section("Display") {
-                Toggle("Show widget on desktop", isOn: $store.showOnDesktop)
+                Toggle("Show in Dynamic Island", isOn: $store.showInDynamicIsland)
+                Toggle("Show running apps in Dynamic Island", isOn: $store.showRunningApps)
+                    .disabled(!store.showInDynamicIsland)
                 Picker("Time format", selection: $store.timeFormat) {
                     ForEach(TimeFormat.allCases) { Text($0.label).tag($0) }
                 }
@@ -89,7 +91,7 @@ struct SettingsView: View {
                 Toggle("Launch at login", isOn: $store.launchAtLogin)
                 if store.loginItemNeedsApproval {
                     HStack {
-                        Text("Allow World Clock+ in Login Items to finish turning this on.")
+                        Text("Allow Time Bar in Login Items to finish turning this on.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -102,7 +104,7 @@ struct SettingsView: View {
 
             Section("Updates") {
                 HStack {
-                    Text("World Clock+ \(updater.currentVersion)")
+                    Text("Time Bar \(updater.currentVersion)")
                     Spacer()
                     Button("Check Now") { updater.check() }
                         .disabled(updater.isBusy)
@@ -120,14 +122,14 @@ struct SettingsView: View {
                     Button("Refresh") { store.refreshWeather() }
                         .disabled(!store.showWeather)
                 }
-                Text("Click the globe in the menu bar to see your clocks anytime. Drag the desktop widget to move it; right-click either one for quick options.")
+                Text("Hover the notch at the top of your screen to expand the Dynamic Island, or click the globe in the menu bar anytime. Right-click either one for quick options.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } footer: {
                 HStack {
                     Button("Reset to Default Cities…") { confirmingReset = true }
                     Spacer()
-                    Button("Quit World Clock+") { NSApp.terminate(nil) }
+                    Button("Quit Time Bar") { NSApp.terminate(nil) }
                 }
             }
         }

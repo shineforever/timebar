@@ -4,14 +4,19 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = Store()
+    private let appsMonitor = RunningAppsMonitor()
     private var menuBarItem: MenuBarItem?
-    private var desktopWidget: DesktopWidget?
+    private var notchIsland: NotchIslandController?
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.makeMainMenu()
         menuBarItem = MenuBarItem(store: store, openSettings: { [weak self] in self?.showSettings() })
-        desktopWidget = DesktopWidget(store: store, openSettings: { [weak self] in self?.showSettings() })
+        notchIsland = NotchIslandController(
+            store: store,
+            appsMonitor: appsMonitor,
+            openSettings: { [weak self] in self?.showSettings() }
+        )
         store.start()
         Updater.shared.start()
     }
@@ -25,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSettings() {
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(store: store)))
-            window.title = "World Clock+"
+            window.title = "Time Bar"
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
             window.center()
@@ -40,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
 
         let app = NSMenu()
-        app.addItem(withTitle: "Quit World Clock+", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        app.addItem(withTitle: "Quit Time Bar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         main.addItem(submenu: app)
 
         let edit = NSMenu(title: "Edit")

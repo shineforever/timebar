@@ -9,7 +9,9 @@ struct QuickActions: View {
     var body: some View {
         Button("Settings…", action: openSettings)
         Divider()
-        Toggle("Show Widget on Desktop", isOn: $store.showOnDesktop)
+        Toggle("Show in Dynamic Island", isOn: $store.showInDynamicIsland)
+        Toggle("Show Running Apps", isOn: $store.showRunningApps)
+            .disabled(!store.showInDynamicIsland)
         Toggle("Show Weather", isOn: $store.showWeather)
         Toggle("Show Sunrise & Sunset", isOn: $store.showSun)
         Picker("Time Format", selection: $store.timeFormat) {
@@ -34,6 +36,6 @@ struct QuickActions: View {
             .disabled(updater.isBusy)
         }
         Divider()
-        Button("Quit World Clock+") { NSApp.terminate(nil) }
+        Button("Quit Time Bar") { NSApp.terminate(nil) }
     }
 }

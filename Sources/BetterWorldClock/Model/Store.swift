@@ -11,7 +11,8 @@ final class Store: ObservableObject {
     private enum Key {
         static let cities = "cities"
         static let unit = "temperatureUnit"
-        static let showOnDesktop = "showOnDesktop"
+        static let showInDynamicIsland = "showInDynamicIsland"
+        static let showRunningApps = "showRunningApps"
         static let showWeather = "showWeather"
         static let showSun = "showSun"
         static let timeFormat = "timeFormat"
@@ -32,9 +33,13 @@ final class Store: ObservableObject {
     @Published var unit: TemperatureUnit {
         didSet { defaults.set(unit.rawValue, forKey: Key.unit) }
     }
-    /// The clocks are always in the menu bar; this controls the desktop widget.
-    @Published var showOnDesktop: Bool {
-        didSet { defaults.set(showOnDesktop, forKey: Key.showOnDesktop) }
+    /// The clocks are always in the menu bar; this controls the Dynamic Island notch panel.
+    @Published var showInDynamicIsland: Bool {
+        didSet { defaults.set(showInDynamicIsland, forKey: Key.showInDynamicIsland) }
+    }
+    /// Show currently running Mac application icons inside the Dynamic Island.
+    @Published var showRunningApps: Bool {
+        didSet { defaults.set(showRunningApps, forKey: Key.showRunningApps) }
     }
     @Published var timeFormat: TimeFormat {
         didSet { defaults.set(timeFormat.rawValue, forKey: Key.timeFormat) }
@@ -59,7 +64,8 @@ final class Store: ObservableObject {
         } else {
             cities = City.defaults
         }
-        showOnDesktop = defaults.object(forKey: Key.showOnDesktop) as? Bool ?? true
+        showInDynamicIsland = defaults.object(forKey: Key.showInDynamicIsland) as? Bool ?? true
+        showRunningApps = defaults.object(forKey: Key.showRunningApps) as? Bool ?? true
         showWeather = defaults.object(forKey: Key.showWeather) as? Bool ?? true
         showSun = defaults.object(forKey: Key.showSun) as? Bool ?? true
         timeFormat = TimeFormat(rawValue: defaults.string(forKey: Key.timeFormat) ?? "") ?? .h24

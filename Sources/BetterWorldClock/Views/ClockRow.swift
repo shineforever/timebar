@@ -8,19 +8,189 @@ struct ClockRow: View {
     let options: DisplayOptions
     /// What every row shows in its columns, so each row can make its columns just as wide.
     var columns = DetailColumns()
+    var islandStyle: Bool = false
 
     private var unit: TemperatureUnit { options.unit }
     private var showsDetails: Bool { options.showWeather || options.showSun }
 
     var body: some View {
-        HStack(spacing: 10) {
-            offsetLabel
-            switch clock {
-            case .city(let city): cityContent(city)
-            case .utc: utcContent
+        if islandStyle {
+            islandBody
+        } else {
+            HStack(spacing: 10) {
+                offsetLabel
+                switch clock {
+                case .city(let city): cityContent(city)
+                case .utc: utcContent
+                }
+            }
+            .padding(.vertical, 7)
+        }
+    }
+
+    // MARK: - Dynamic Island 2-Line Card Layout (matches Time Bar Stitch design)
+
+    private static let islandPrimary = Color(red: 0.83, green: 0.89, blue: 0.98)
+    private static let islandEmerald = Color(red: 0.34, green: 0.90, blue: 0.66)
+    private static let islandCyan = Color(red: 0.48, green: 0.82, blue: 1.0)
+    private static let islandAmber = Color(red: 1.0, green: 0.76, blue: 0.45)
+    private static let islandCoral = Color(red: 1.0, green: 0.71, blue: 0.67)
+
+    private var islandBody: some View {
+        let isLocal = clock.city?.isLocal == true
+        let displayName = clock.city?.name ?? "UTC"
+
+        return HStack(spacing: 11) {
+            // Vertical rotated UTC offset on far left
+            Sideways {
+                Text(clock.timeZone.utcOffsetText(for: now))
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(Self.islandPrimary.opacity(0.40))
+                    .fixedSize()
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 12)
+
+            // Left 2-line city info
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    Text(displayName)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Self.islandPrimary)
+                        .lineLimit(1)
+                    if isLocal {
+                        Circle()
+                            .fill(Self.islandEmerald)
+                            .frame(width: 7, height: 7)
+                    }
+                }
+
+                HStack(alignment: .center, spacing: 6) {
+                    Text(islandDateLine(isLocal: isLocal))
+                        .font(.system(size: 12, weight: .regular))
+                        .foregroundStyle(isLocal ? Self.islandEmerald : Self.islandPrimary.opacity(0.60))
+                        .lineLimit(1)
+
+                    if let abbr = clock.timeZone.shortName(for: now), !abbr.isEmpty {
+                        Text(abbr)
+                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Self.islandPrimary.opacity(0.48))
+                            .lineLimit(1)
+                    }
+
+                    if clock.timeZone.isDaylightSavingTime(for: now) {
+                        Text("DST")
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Self.islandAmber)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(Color.orange.opacity(0.20), in: Capsule())
+                    }
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            // Right large time + compact weather & sun countdown
+            VStack(alignment: .trailing, spacing: 4) {
+                islandTimeText
+                if showsDetails, case .city = clock {
+                    HStack(alignment: .center, spacing: 10) {
+                        if options.showWeather { islandConditions }
+                        if options.showSun { islandSunDetail }
+                    }
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .monospacedDigit()
+                    .fixedSize()
+                }
             }
         }
         .padding(.vertical, 7)
+    }
+
+    private func islandDateLine(isLocal: Bool) -> String {
+        let date = now.formatted(Date.FormatStyle(timeZone: clock.timeZone).weekday(.abbreviated).month(.abbreviated).day())
+        if isLocal { return "\(date) · Local" }
+        let offset = clock.timeZone.secondsFromGMT(for: now) - TimeZone.autoupdatingCurrent.secondsFromGMT(for: now)
+        guard offset != 0 else { return date }
+        let sign = offset > 0 ? "+" : "-"
+        let hours = abs(offset) / 3600, minutes = abs(offset) % 3600 / 60
+        return "\(date) · \(sign)\(hours)\(minutes == 0 ? "" : String(format: ":%02d", minutes))h"
+    }
+
+    private var islandTimeText: some View {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = clock.timeZone
+        calendar.locale = .current
+        let c = calendar.dateComponents([.hour, .minute], from: now)
+        let hour = c.hour ?? 0, minute = c.minute ?? 0
+
+        return HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Group {
+                if options.timeFormat == .h24 {
+                    Text(String(format: "%02d:%02d", hour, minute))
+                } else {
+                    Text(String(format: "%d:%02d", hour % 12 == 0 ? 12 : hour % 12, minute))
+                }
+            }
+            .font(.system(size: 32, weight: .semibold, design: .monospaced))
+            .monospacedDigit()
+            .foregroundStyle(Self.islandPrimary)
+            if options.timeFormat == .h12 {
+                Text(hour < 12 ? calendar.amSymbol : calendar.pmSymbol)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Self.islandPrimary.opacity(0.60))
+            }
+        }
+    }
+
+    @ViewBuilder private var islandConditions: some View {
+        HStack(alignment: .center, spacing: 4) {
+            if let weather = currentWeather {
+                let colors = weather.palette
+                Image(systemName: weather.symbolName)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(colors.0, colors.1, colors.2)
+                    .font(.system(size: 11))
+                Text(unit.format(weather.temperature))
+                    .foregroundStyle(sun.isNight ? Self.islandCyan : Self.islandPrimary.opacity(0.82))
+            } else {
+                Text("—").foregroundStyle(Self.islandPrimary.opacity(0.35))
+            }
+        }
+        .opacity(weather?.isStale == true ? 0.45 : 1)
+    }
+
+    @ViewBuilder private var islandSunDetail: some View {
+        switch sun {
+        case .sunrise:
+            HStack(spacing: 2) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 9.5, weight: .bold))
+                Text(sun.countdown(from: now) ?? "")
+            }
+            .foregroundStyle(Self.islandAmber)
+        case .sunset:
+            HStack(spacing: 2) {
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 9.5, weight: .bold))
+                Text(sun.countdown(from: now) ?? "")
+            }
+            .foregroundStyle(Self.islandCoral)
+        case .polarDay:
+            HStack(spacing: 3) {
+                Image(systemName: "sun.max").font(.system(size: 9.5))
+                Text("polar day")
+            }
+            .foregroundStyle(Self.islandAmber)
+        case .polarNight:
+            HStack(spacing: 3) {
+                Image(systemName: "moon").font(.system(size: 9.5))
+                Text("polar night")
+            }
+            .foregroundStyle(Self.islandCyan)
+        }
     }
 
     /// "UTC−8", turned on its side in a narrow column at the left edge.
@@ -92,14 +262,20 @@ struct ClockRow: View {
     }
 
     private func title(_ name: String, isLocal: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
+        HStack(alignment: islandStyle ? .center : .firstTextBaseline, spacing: 5) {
             Text(name)
                 .font(.system(size: 14, weight: .semibold))
                 .lineLimit(1)
             if isLocal {
-                Image(systemName: "location.fill")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                if islandStyle {
+                    Circle()
+                        .fill(Color(red: 0.24, green: 0.85, blue: 0.56))
+                        .frame(width: 6, height: 6)
+                } else {
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }

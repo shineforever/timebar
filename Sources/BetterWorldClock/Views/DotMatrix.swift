@@ -47,4 +47,27 @@ enum DotMatrix {
         image.accessibilityDescription = "World Clock+"
         return image
     }
+
+    /// Always-light globe for the pure-black Dynamic Island, regardless of system appearance.
+    static func islandImage(pitch: CGFloat = 2.0) -> NSImage {
+        let size = 7
+        let dots = globe(size)
+        let side = CGFloat(size) * pitch
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
+            for (cell, dot) in dots {
+                switch dot {
+                case .day: NSColor.white.setFill()
+                case .sunrise: orange.setFill()
+                case .night: NSColor.white.withAlphaComponent(0.30).setFill()
+                }
+                let diameter = pitch * 0.8
+                NSBezierPath(ovalIn: NSRect(x: (CGFloat(cell[0]) + 0.5) * pitch - diameter / 2,
+                                            y: (CGFloat(cell[1]) + 0.5) * pitch - diameter / 2,
+                                            width: diameter, height: diameter)).fill()
+            }
+            return true
+        }
+        image.accessibilityDescription = "World Clock+"
+        return image
+    }
 }
