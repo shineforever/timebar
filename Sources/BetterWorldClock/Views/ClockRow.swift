@@ -12,6 +12,7 @@ struct ClockRow: View {
 
     private var unit: TemperatureUnit { options.unit }
     private var showsDetails: Bool { options.showWeather || options.showSun }
+    private var l10n: L10n { L10n(language: options.language) }
 
     var body: some View {
         if islandStyle {
@@ -80,7 +81,7 @@ struct ClockRow: View {
                     }
 
                     if clock.timeZone.isDaylightSavingTime(for: now) {
-                        Text("DST")
+                        Text(l10n.dstBadge)
                             .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                             .foregroundStyle(Self.islandAmber)
                             .padding(.horizontal, 6)
@@ -110,8 +111,14 @@ struct ClockRow: View {
     }
 
     private func islandDateLine(isLocal: Bool) -> String {
-        let date = now.formatted(Date.FormatStyle(timeZone: clock.timeZone).weekday(.abbreviated).month(.abbreviated).day())
-        if isLocal { return "\(date) · Local" }
+        let date = now.formatted(
+            Date.FormatStyle(timeZone: clock.timeZone)
+                .locale(options.language.locale)
+                .weekday(.abbreviated)
+                .month(.abbreviated)
+                .day()
+        )
+        if isLocal { return "\(date) · \(l10n.localLabel)" }
         let offset = clock.timeZone.secondsFromGMT(for: now) - TimeZone.autoupdatingCurrent.secondsFromGMT(for: now)
         guard offset != 0 else { return date }
         let sign = offset > 0 ? "+" : "-"
@@ -122,7 +129,7 @@ struct ClockRow: View {
     private var islandTimeText: some View {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = clock.timeZone
-        calendar.locale = .current
+        calendar.locale = options.language.locale
         let c = calendar.dateComponents([.hour, .minute], from: now)
         let hour = c.hour ?? 0, minute = c.minute ?? 0
 
@@ -181,13 +188,13 @@ struct ClockRow: View {
         case .polarDay:
             HStack(spacing: 3) {
                 Image(systemName: "sun.max").font(.system(size: 9.5))
-                Text("polar day")
+                Text(l10n.polarDay)
             }
             .foregroundStyle(Self.islandAmber)
         case .polarNight:
             HStack(spacing: 3) {
                 Image(systemName: "moon").font(.system(size: 9.5))
-                Text("polar night")
+                Text(l10n.polarNight)
             }
             .foregroundStyle(Self.islandCyan)
         }
@@ -218,7 +225,7 @@ struct ClockRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     if clock.timeZone.isDaylightSavingTime(for: now) {
-                        Text("DST")
+                        Text(l10n.dstBadge)
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 4)
@@ -291,7 +298,7 @@ struct ClockRow: View {
     private var timeText: some View {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = clock.timeZone
-        calendar.locale = .current
+        calendar.locale = options.language.locale
         let c = calendar.dateComponents([.hour, .minute], from: now)
         let hour = c.hour ?? 0, minute = c.minute ?? 0
         return HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -319,7 +326,13 @@ struct ClockRow: View {
 
     /// "Sun, Nov 1 · +15h" — weekday and date there, plus the offset from here.
     private var dateLine: String {
-        let date = now.formatted(Date.FormatStyle(timeZone: clock.timeZone).weekday(.abbreviated).month(.abbreviated).day())
+        let date = now.formatted(
+            Date.FormatStyle(timeZone: clock.timeZone)
+                .locale(options.language.locale)
+                .weekday(.abbreviated)
+                .month(.abbreviated)
+                .day()
+        )
         let offset = clock.timeZone.secondsFromGMT(for: now) - TimeZone.autoupdatingCurrent.secondsFromGMT(for: now)
         if case .city(let city) = clock, city.isLocal { return date }
         guard offset != 0 else { return date }
@@ -405,7 +418,7 @@ struct ClockRow: View {
 
     private func inCountdown(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text("in").foregroundStyle(.secondary)
+            Text(l10n.inPrefix).foregroundStyle(.secondary)
             column(text, widths: columns.countdowns)
         }
     }

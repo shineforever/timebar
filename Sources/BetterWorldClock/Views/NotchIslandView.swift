@@ -132,6 +132,7 @@ struct NotchIslandView: View {
 
     private func expandedContent(now: Date) -> some View {
         let headerHeight = max(state.notchHeight + 6, 40)
+        let t = store.l10n
 
         return VStack(spacing: 0) {
             // Header flanking the physical notch on the same row
@@ -148,7 +149,7 @@ struct NotchIslandView: View {
                 HStack(spacing: 6) {
                     headerIconButton(
                         symbol: "arrow.clockwise",
-                        help: "Refresh Weather",
+                        help: t.refreshWeather,
                         isActive: false
                     ) {
                         store.refreshWeather()
@@ -158,7 +159,7 @@ struct NotchIslandView: View {
 
                     headerIconButton(
                         symbol: state.isPinned ? "pin.fill" : "pin",
-                        help: state.isPinned ? "Unpin Island" : "Keep Island Open",
+                        help: state.isPinned ? t.unpinIsland : t.pinIsland,
                         isActive: state.isPinned
                     ) {
                         state.isPinned.toggle()
@@ -166,7 +167,7 @@ struct NotchIslandView: View {
 
                     headerIconButton(
                         symbol: "gearshape",
-                        help: "Settings…",
+                        help: t.settingsEllipsis,
                         isActive: false,
                         action: openSettings
                     )
@@ -178,7 +179,7 @@ struct NotchIslandView: View {
 
             // Running Mac Apps Dock Strip with right ">" scroll chevron
             if store.showRunningApps && !appsMonitor.apps.isEmpty {
-                RunningAppsBar(apps: appsMonitor.apps) { app in
+                RunningAppsBar(apps: appsMonitor.apps, moreAppsTooltip: t.moreOpenApps(appsMonitor.apps.count)) { app in
                     appsMonitor.activate(app)
                 }
                 .padding(.horizontal, 14)
@@ -269,13 +270,14 @@ struct NotchIslandView: View {
     }
 
     private var footerStatusText: String {
-        guard store.showWeather else { return "Weather off" }
-        if store.weatherError != nil { return "Open-Meteo · Offline" }
-        guard let updated = store.lastWeatherUpdate else { return "Open-Meteo · Syncing…" }
+        let t = store.l10n
+        guard store.showWeather else { return t.weatherOff }
+        if store.weatherError != nil { return t.weatherOffline }
+        guard let updated = store.lastWeatherUpdate else { return t.weatherSyncing }
         let minutes = max(0, Int(Date().timeIntervalSince(updated) / 60))
-        if minutes < 1 { return "Open-Meteo · Just now" }
-        if minutes < 60 { return "Open-Meteo · \(minutes)m ago" }
-        return "Open-Meteo · \(minutes / 60)h ago"
+        if minutes < 1 { return t.weatherJustNow }
+        if minutes < 60 { return t.weatherMinutesAgo(minutes) }
+        return t.weatherHoursAgo(minutes / 60)
     }
 
     // MARK: - Helpers
@@ -323,6 +325,7 @@ struct NotchIslandView: View {
 /// with a right circular ">" chevron button to page/scroll through more open apps.
 private struct RunningAppsBar: View {
     let apps: [RunningApp]
+    let moreAppsTooltip: String
     let onSelect: (RunningApp) -> Void
     @State private var hoveredID: pid_t?
     @State private var scrollIndex: Int = 0
@@ -403,7 +406,7 @@ private struct RunningAppsBar: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .help("More Open Apps (\(apps.count))")
+                .help(moreAppsTooltip)
                 .padding(.trailing, 4)
             }
             .padding(.horizontal, 6)

@@ -7,35 +7,41 @@ struct QuickActions: View {
     @ObservedObject private var updater = Updater.shared
 
     var body: some View {
-        Button("Settings…", action: openSettings)
+        let t = store.l10n
+        Button(t.settingsEllipsis, action: openSettings)
         Divider()
-        Toggle("Show in Dynamic Island", isOn: $store.showInDynamicIsland)
-        Toggle("Show Running Apps", isOn: $store.showRunningApps)
+        Toggle(t.showInDynamicIsland, isOn: $store.showInDynamicIsland)
+        Toggle(t.showRunningApps, isOn: $store.showRunningApps)
             .disabled(!store.showInDynamicIsland)
-        Toggle("Show Weather", isOn: $store.showWeather)
-        Toggle("Show Sunrise & Sunset", isOn: $store.showSun)
-        Picker("Time Format", selection: $store.timeFormat) {
-            ForEach(TimeFormat.allCases) { Text($0.label).tag($0) }
+        Toggle(t.showWeather, isOn: $store.showWeather)
+        Toggle(t.showSun, isOn: $store.showSun)
+        Picker(t.timeFormat, selection: $store.timeFormat) {
+            ForEach(TimeFormat.allCases) { Text(t.timeFormatLabel($0)).tag($0) }
         }
-        Picker("Temperature", selection: $store.unit) {
+        Picker(t.temperature, selection: $store.unit) {
             ForEach(TemperatureUnit.allCases) { Text($0.label).tag($0) }
         }
         .disabled(!store.showWeather)
+        Picker(t.languageTitle, selection: $store.language) {
+            ForEach(AppLanguage.allCases) { lang in
+                Text(lang.optionLabel(in: store.language)).tag(lang)
+            }
+        }
         Divider()
-        Button("Refresh Weather") { store.refreshWeather() }
+        Button(t.refreshWeather) { store.refreshWeather() }
             .disabled(!store.showWeather)
         if let release = updater.available {
-            Button(updater.canInstall(release) ? "Update to \(release.version)" : "Download Version \(release.version)") {
+            Button(updater.canInstall(release) ? t.updateTo(release.version) : t.downloadVersion(release.version)) {
                 updater.install()
             }
         } else {
-            Button("Check for Updates…") {
+            Button(t.checkForUpdatesEllipsis) {
                 updater.check()
                 openSettings()
             }
             .disabled(updater.isBusy)
         }
         Divider()
-        Button("Quit Time Bar") { NSApp.terminate(nil) }
+        Button(t.quitApp) { NSApp.terminate(nil) }
     }
 }

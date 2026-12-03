@@ -13,4 +13,5 @@ struct DisplayOptions {
     var timeFormat: TimeFormat = .h24
     var showWeather = true
     var showSun = true
+    var language: AppLanguage = .system
 }

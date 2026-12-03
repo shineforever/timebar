@@ -10,6 +10,8 @@ struct SettingsView: View {
     @State private var searchFailed = false
     @State private var confirmingReset = false
 
+    private var t: L10n { store.l10n }
+
     var body: some View {
         Form {
             Section {
@@ -27,26 +29,26 @@ struct SettingsView: View {
                         }
                         .disabled(!store.canRemove)
                         .opacity(store.canRemove ? 1 : 0.35)
-                        .help(store.canRemove ? "Remove" : "Keep at least \(Store.minCities) cities")
+                        .help(store.canRemove ? t.remove : t.keepAtLeastCities(Store.minCities))
                     }
                     .buttonStyle(.borderless)
                 }
             } header: {
-                Text("Cities (\(store.cities.count) of \(Store.maxCities))")
+                Text(t.citiesHeader(count: store.cities.count, max: Store.maxCities))
             } footer: {
-                Text("Keep \(Store.minCities)–\(Store.maxCities) cities. Clocks are sorted by UTC offset, west to east. A UTC clock is added when none of your cities is on UTC+0.")
+                Text(t.citiesFooter(min: Store.minCities, max: Store.maxCities))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Add a City") {
+            Section(t.addCitySection) {
                 HStack {
-                    TextField("Search", text: $query, prompt: Text("Tokyo, Paris, Taipei…"))
+                    TextField(t.searchLabel, text: $query, prompt: Text(t.searchPrompt))
                         .labelsHidden()
                     if isSearching { ProgressView().controlSize(.small) }
                 }
                 if searchFailed {
-                    Text("Couldn't reach the city search. Check your connection.")
+                    Text(t.searchFailed)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -59,7 +61,7 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Add") {
+                        Button(t.add) {
                             store.add(city)
                             query = ""
                         }
@@ -67,49 +69,54 @@ struct SettingsView: View {
                     }
                 }
                 if store.cities.count >= Store.maxCities {
-                    Text("Remove a city to add another (max \(Store.maxCities)).")
+                    Text(t.maxCitiesReached(Store.maxCities))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
 
-            Section("Display") {
-                Toggle("Show in Dynamic Island", isOn: $store.showInDynamicIsland)
-                Toggle("Show running apps in Dynamic Island", isOn: $store.showRunningApps)
+            Section(t.displaySection) {
+                Picker(t.languageTitle, selection: $store.language) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(lang.optionLabel(in: store.language)).tag(lang)
+                    }
+                }
+                Toggle(t.showInDynamicIsland, isOn: $store.showInDynamicIsland)
+                Toggle(t.showRunningAppsInIsland, isOn: $store.showRunningApps)
                     .disabled(!store.showInDynamicIsland)
-                Picker("Time format", selection: $store.timeFormat) {
-                    ForEach(TimeFormat.allCases) { Text($0.label).tag($0) }
+                Picker(t.timeFormatSetting, selection: $store.timeFormat) {
+                    ForEach(TimeFormat.allCases) { Text(t.timeFormatLabel($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Toggle("Show weather", isOn: $store.showWeather)
-                Picker("Temperature", selection: $store.unit) {
+                Toggle(t.showWeatherSetting, isOn: $store.showWeather)
+                Picker(t.temperature, selection: $store.unit) {
                     ForEach(TemperatureUnit.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .disabled(!store.showWeather)
-                Toggle("Show sunrise and sunset", isOn: $store.showSun)
-                Toggle("Launch at login", isOn: $store.launchAtLogin)
+                Toggle(t.showSunSetting, isOn: $store.showSun)
+                Toggle(t.launchAtLogin, isOn: $store.launchAtLogin)
                 if store.loginItemNeedsApproval {
                     HStack {
-                        Text("Allow Time Bar in Login Items to finish turning this on.")
+                        Text(t.loginItemApproval)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button("Open Settings") { SMAppService.openSystemSettingsLoginItems() }
+                        Button(t.openSettings) { SMAppService.openSystemSettingsLoginItems() }
                     }
                 } else if let error = store.loginItemError {
                     Text(error).font(.caption).foregroundStyle(.secondary)
                 }
             }
 
-            Section("Updates") {
+            Section(t.updatesSection) {
                 HStack {
                     Text("Time Bar \(updater.currentVersion)")
                     Spacer()
-                    Button("Check Now") { updater.check() }
+                    Button(t.checkNow) { updater.check() }
                         .disabled(updater.isBusy)
                 }
-                Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
+                Toggle(t.checkAutomatically, isOn: $updater.checksAutomatically)
                 updateStatus
             }
 
@@ -119,27 +126,27 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Refresh") { store.refreshWeather() }
+                    Button(t.refresh) { store.refreshWeather() }
                         .disabled(!store.showWeather)
                 }
-                Text("Hover the notch at the top of your screen to expand the Dynamic Island, or click the globe in the menu bar anytime. Right-click either one for quick options.")
+                Text(t.usageHint)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } footer: {
                 HStack {
-                    Button("Reset to Default Cities…") { confirmingReset = true }
+                    Button(t.resetToDefaultsEllipsis) { confirmingReset = true }
                     Spacer()
-                    Button("Quit Time Bar") { NSApp.terminate(nil) }
+                    Button(t.quitApp) { NSApp.terminate(nil) }
                 }
             }
         }
-        .confirmationDialog("Replace your cities with the defaults?", isPresented: $confirmingReset) {
-            Button("Reset Cities", role: .destructive) { store.cities = City.defaults }
+        .confirmationDialog(t.resetDialogTitle, isPresented: $confirmingReset) {
+            Button(t.resetCitiesButton, role: .destructive) { store.cities = City.defaults }
         } message: {
             Text(City.defaults.map(\.name).joined(separator: ", "))
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 700)
+        .frame(width: 460, height: 740)
         .task(id: query) { await search() }
     }
 
@@ -150,28 +157,28 @@ struct SettingsView: View {
         case .checking:
             HStack {
                 ProgressView().controlSize(.small)
-                Text("Checking…").font(.caption).foregroundStyle(.secondary)
+                Text(t.checking).font(.caption).foregroundStyle(.secondary)
             }
         case .upToDate:
-            Text("You're up to date.").font(.caption).foregroundStyle(.secondary)
+            Text(t.upToDate).font(.caption).foregroundStyle(.secondary)
         case .available(let release):
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Version \(release.version) is available.")
-                    Link("What's new", destination: release.page).font(.caption)
+                    Text(t.versionAvailable(release.version))
+                    Link(t.whatsNew, destination: release.page).font(.caption)
                 }
                 Spacer()
-                Button(updater.canInstall(release) ? "Install and Relaunch" : "Download") { updater.install() }
+                Button(updater.canInstall(release) ? t.installAndRelaunch : t.download) { updater.install() }
             }
             if !updater.canInstall(release) {
-                Text("World Clock+ can't install this update itself, so Download opens the release page.")
+                Text(t.cantSelfUpdate)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         case .installing(let release):
             HStack {
                 ProgressView().controlSize(.small)
-                Text("Downloading and installing version \(release.version)…").font(.caption).foregroundStyle(.secondary)
+                Text(t.downloadingVersion(release.version)).font(.caption).foregroundStyle(.secondary)
             }
         case .failed(let message):
             Text(message).font(.caption).foregroundStyle(.secondary)
@@ -183,10 +190,10 @@ struct SettingsView: View {
     }
 
     private var weatherStatus: String {
-        guard store.showWeather else { return "Weather is turned off." }
-        if let error = store.weatherError { return "Weather unavailable: \(error)" }
-        guard let updated = store.lastWeatherUpdate else { return "Weather: loading…" }
-        return "Weather from Open-Meteo, updated \(updated.formatted(.relative(presentation: .named)))"
+        guard store.showWeather else { return t.weatherTurnedOff }
+        if let error = store.weatherError { return t.weatherUnavailable(error) }
+        guard let updated = store.lastWeatherUpdate else { return t.weatherLoading }
+        return t.weatherUpdated(at: updated)
     }
 
     private func search() async {

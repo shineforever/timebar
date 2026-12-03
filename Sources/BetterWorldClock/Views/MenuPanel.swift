@@ -7,6 +7,7 @@ struct MenuPanel: View {
     @ObservedObject private var updater = Updater.shared
 
     var body: some View {
+        let t = store.l10n
         VStack(spacing: 0) {
             TimelineView(.everyMinute) { context in
                 ClockList(store: store, now: context.date)
@@ -15,9 +16,9 @@ struct MenuPanel: View {
             // A new version shows up here until it's installed.
             if let release = updater.available {
                 footerRow {
-                    Text("Version \(release.version) is available").foregroundStyle(.secondary)
+                    Text(t.versionAvailable(release.version)).foregroundStyle(.secondary)
                     Spacer()
-                    Button(updater.canInstall(release) ? "Update" : "Download") { updater.install() }
+                    Button(updater.canInstall(release) ? t.update : t.download) { updater.install() }
                         .fontWeight(.semibold)
                         .foregroundStyle(.tint)
                 }
@@ -25,15 +26,15 @@ struct MenuPanel: View {
             } else if case .installing(let release) = updater.status {
                 footerRow {
                     ProgressView().controlSize(.mini)
-                    Text("Updating to \(release.version)…").foregroundStyle(.secondary)
+                    Text(t.updatingTo(release.version)).foregroundStyle(.secondary)
                     Spacer()
                 }
                 divider
             }
             footerRow {
-                Button("Settings…", action: openSettings)
+                Button(t.settingsEllipsis, action: openSettings)
                 Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
+                Button(t.quit) { NSApp.terminate(nil) }
             }
         }
         .fixedSize()

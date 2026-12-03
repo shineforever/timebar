@@ -16,6 +16,7 @@ final class Store: ObservableObject {
         static let showWeather = "showWeather"
         static let showSun = "showSun"
         static let timeFormat = "timeFormat"
+        static let language = "appLanguage"
         static let weather = "weatherCache"
         static let loginItemSetUp = "loginItemSetUp"
     }
@@ -53,6 +54,9 @@ final class Store: ObservableObject {
     @Published var showSun: Bool {
         didSet { defaults.set(showSun, forKey: Key.showSun) }
     }
+    @Published var language: AppLanguage {
+        didSet { defaults.set(language.rawValue, forKey: Key.language) }
+    }
     @Published private(set) var weather: [String: Weather] = [:]
     @Published private(set) var weatherError: String?
     @Published private(set) var loginItemError: String?
@@ -69,6 +73,7 @@ final class Store: ObservableObject {
         showWeather = defaults.object(forKey: Key.showWeather) as? Bool ?? true
         showSun = defaults.object(forKey: Key.showSun) as? Bool ?? true
         timeFormat = TimeFormat(rawValue: defaults.string(forKey: Key.timeFormat) ?? "") ?? .h24
+        language = AppLanguage(rawValue: defaults.string(forKey: Key.language) ?? "") ?? .system
         unit = TemperatureUnit(rawValue: defaults.string(forKey: Key.unit) ?? "")
             ?? (Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
         if let data = defaults.data(forKey: Key.weather),
@@ -100,8 +105,10 @@ final class Store: ObservableObject {
 
     var lastWeatherUpdate: Date? { weather.values.map(\.fetched).max() }
 
+    var l10n: L10n { L10n(language: language) }
+
     var display: DisplayOptions {
-        DisplayOptions(unit: unit, timeFormat: timeFormat, showWeather: showWeather, showSun: showSun)
+        DisplayOptions(unit: unit, timeFormat: timeFormat, showWeather: showWeather, showSun: showSun, language: language)
     }
 
     // MARK: Cities
